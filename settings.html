@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobPilot AI - Platform Settings</title>
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/components.css">
+  
+  <!-- Theme Loader Script (Avoid render flashing) & Event Patching -->
+  <script>
+    // Intercept deprecated event listener to silence console warnings
+    (function() {
+      const original = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function(type, ...args) {
+        if (type === 'DOMNodeInsertedIntoDocument') return;
+        return original.apply(this, [type, ...args]);
+      };
+    })();
+
+    const theme = localStorage.getItem('jobpilot_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  </script>
+  
+  <!-- Lucide Vector Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    .settings-layout {
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    
+    .settings-pane {
+      display: none;
+      flex-direction: column;
+      gap: 32px;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    .settings-pane.active {
+      display: flex;
+    }
+
+    /* Switch styles */
+    .switch-container {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+    .switch-container input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .switch-container .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border-color);
+      transition: .3s;
+      border-radius: 24px;
+    }
+    .switch-container .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--bg-surface);
+      transition: .3s;
+      border-radius: 50%;
+    }
+    .switch-container input:checked + .slider {
+      background-color: var(--primary);
+    }
+    .switch-container input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--text-inverse);
+    }
+
+    /* Terminal Glowing Console */
+    #terminal-screen::-webkit-scrollbar {
+      width: 8px;
+    }
+    #terminal-screen::-webkit-scrollbar-track {
+      background: #050b14;
+    }
+    #terminal-screen::-webkit-scrollbar-thumb {
+      background: #162a45;
+      border-radius: 4px;
+    }
+    #terminal-screen::-webkit-scrollbar-thumb:hover {
+      background: #254673;
+    }
+
+    .terminal-line {
+      line-height: 1.5;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+
+    .terminal-line.success {
+      color: #5af78e;
+    }
+
+    .terminal-line.warning {
+      color: #f3f99d;
+    }
+
+    .terminal-line.error {
+      color: #ff5c57;
+    }
+
+    .terminal-line.info {
+      color: #57c7ff;
+    }
+
+    /* === Profile Link Chips === */
+    .platform-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .platform-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: var(--radius-full);
+      border: 1.5px solid var(--border-color);
+      background: var(--bg-surface-soft);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .platform-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .platform-chip.active {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+      box-shadow: 0 0 0 3px hsla(var(--primary-hue), 85%, 60%, 0.12);
+    }
+
+    .platform-chip svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .platform-chip .chip-check {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      font-size: 10px;
+    }
+
+    .platform-chip.active .chip-check {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+    }
+
+    .profile-link-inputs {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .profile-link-field {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .profile-link-field.visible {
+      display: flex;
+    }
+
+    .profile-link-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .profile-link-label .label-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      flex-shrink: 0;
+    }
+
+    /* === URL Prefix Group === */
+    .url-input-group {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      background: var(--bg-surface);
+    }
+
+    .url-input-group:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px hsla(var(--primary-hue), 85%, 60%, 0.12);
+    }
+
+    .url-prefix-select {
+      border: none;
+      background: var(--bg-surface-soft);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0 10px;
+      border-right: 1.5px solid var(--border-color);
+      cursor: pointer;
+      outline: none;
+      min-width: 0;
+      max-width: 200px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238899a6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      padding-right: 24px;
+    }
+
+    .url-prefix-select:focus {
+      background-color: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .url-slug-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      outline: none;
+      min-width: 0;
+    }
+
+    .url-slug-input::placeholder {
+      color: var(--text-muted);
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-logo">
+          <i data-lucide="navigation"></i>
+        </div>
+        <span class="brand-name">JobPilot AI</span>
+      </div>
+      
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="menu-item">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="applications.html" class="menu-item">
+          <i data-lucide="briefcase"></i>
+          <span>Applications</span>
+        </a>
+        <a href="analytics.html" class="menu-item">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Analytics</span>
+        </a>
+        <div class="sidebar-separator" style="margin: 10px 0; border-top: 1px solid var(--border-color); opacity: 0.3;"></div>
+        <a href="settings.html" class="menu-item">
+          <i data-lucide="user"></i>
+          <span>Profile Settings</span>
+        </a>
+        <a href="resume-analyzer.html" class="menu-item">
+          <i data-lucide="file-text"></i>
+          <span>AI Resume Analyzer</span>
+        </a>
+        <a href="preferences.html" class="menu-item">
+          <i data-lucide="sliders"></i>
+          <span>Preferences</span>
+        </a>
+        <a href="auto-apply.html" class="menu-item">
+          <i data-lucide="bot"></i>
+          <span>AI Auto-Apply Agent</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="user-avatar">JP</div>
+        <div class="user-info">
+          <span class="user-name">Loading...</span>
+          <span class="user-email">Loading...</span>
+        </div>
+        <button class="logout-btn" title="Sign Out">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+      
+      <!-- Top Action Bar -->
+      <header class="main-header">
+        <div class="header-title-wrapper">
+          <button class="menu-toggle">
+            <i data-lucide="menu"></i>
+          </button>
+          <h1 class="header-title">Settings</h1>
+        </div>
+        
+        <div class="header-actions">
+          <button class="theme-toggle-btn" title="Switch Theme">
+            <i data-lucide="moon" class="moon-icon"></i>
+            <i data-lucide="sun" class="sun-icon"></i>
+          </button>
+          
+          <div class="notif-btn-wrapper">
+            <button class="notif-btn" title="Notifications">
+              <i data-lucide="bell"></i>
+              <span class="notif-badge" style="display: none;">0</span>
+            </button>
+            <div class="notif-dropdown">
+              <div class="notif-header">
+                <h4>Notifications</h4>
+                <button class="clear-notifs-btn">Clear All</button>
+              </div>
+              <div class="notif-list">
+                <div class="notif-empty">No alerts.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content">
+        
+        <div class="settings-layout">
+          <!-- Right Panes Area -->
+          <div class="settings-panes">
+            
+            <!-- Pane 1: Profile Settings -->
+            <section class="settings-pane active" id="pane-profile">
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Profile Settings</h3>
+                </div>
+                <form id="profile-form">
+                  <div class="card-body" style="display: flex; flex-direction: column; gap: 20px;">
+                    <div style="display: flex; align-items: center; gap: 20px;">
+                      <div class="user-avatar" id="settings-avatar-preview" style="width: 80px; height: 80px; font-size: 2rem;">JP</div>
+                      <div>
+                        <h4 style="font-weight: 700; font-size: 1.1rem;">Profile Picture</h4>
+                        <p style="font-size: 0.8rem; color: var(--text-muted);">Initials avatar dynamically matches your name.</p>
+                      </div>
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label" for="profile-name">Display Name</label>
+                      <input type="text" id="profile-name" class="form-control" placeholder="John Doe">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="profile-email">Email Address</label>
+                      <input type="email" id="profile-email" class="form-control" readonly style="opacity: 0.7; cursor: not-allowed;">
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save Profile</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Card: Gemini API Configuration -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Gemini API Configuration</h3>
+                  <span class="card-subtitle">Provide your Google Gemini API Key to enable cover letter customization and ATS resume audits</span>
+                </div>
+                <form id="gemini-form">
+                  <div class="card-body" style="display: flex; flex-direction: column; gap: 20px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="gemini-key">Gemini API Key</label>
+                      <input type="password" id="gemini-key" class="form-control" placeholder="Enter API Key...">
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save API Key</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Card: Firebase Cloud Configuration -->
+              <div class="card" style="margin-top: 24px;">
+                <div class="card-header">
+                  <h3 class="card-title">Firebase Cloud Configuration</h3>
+                  <span class="card-subtitle">Link your own Firebase backend project to store all settings and application metrics permanently in the cloud.</span>
+                </div>
+                <form id="firebase-config-form">
+                  <div class="card-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                      <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="fb-api-key">API Key</label>
+                        <input type="password" id="fb-api-key" class="form-control" placeholder="AIzaSy...">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="fb-project-id">Project ID</label>
+                        <input type="text" id="fb-project-id" class="form-control" placeholder="your-project-id">
+                      </div>
+                    </div>
+                    
+                    <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                      <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="fb-auth-domain">Auth Domain</label>
+                        <input type="text" id="fb-auth-domain" class="form-control" placeholder="your-project-id.firebaseapp.com">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="fb-storage-bucket">Storage Bucket</label>
+                        <input type="text" id="fb-storage-bucket" class="form-control" placeholder="your-project-id.firebasestorage.app">
+                      </div>
+                    </div>
+
+                    <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                      <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="fb-messaging-id">Messaging Sender ID</label>
+                        <input type="text" id="fb-messaging-id" class="form-control" placeholder="1234567890">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="fb-app-id">App ID</label>
+                        <input type="text" id="fb-app-id" class="form-control" placeholder="1:1234567890:web:abcdef...">
+                      </div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="fb-measurement-id">Measurement ID (Optional)</label>
+                      <input type="text" id="fb-measurement-id" class="form-control" placeholder="G-ABCDEF...">
+                    </div>
+                  </div>
+                  <div class="modal-footer" style="display: flex; gap: 12px; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary" id="btn-reset-firebase">Reset to Default</button>
+                    <button type="submit" class="btn btn-primary">Save Firebase Config</button>
+                  </div>
+                </form>
+              </div>
+
+            </section>
+
+
+            <!-- Card: Professional Profile Links -->
+            <section class="settings-pane active" id="pane-profile-links" style="margin-top: 0;">
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">
+                    <span style="display:flex;align-items:center;gap:10px;">
+                      <i data-lucide="link-2" style="color:var(--primary);"></i>
+                      Professional Profile Links
+                    </span>
+                  </h3>
+                  <span class="card-subtitle">Select the platforms you use, then paste your profile URL below.</span>
+                </div>
+                <form id="profile-links-form">
+                  <div class="card-body" style="display:flex;flex-direction:column;gap:20px;">
+
+                    <!-- Platform Chip Toggles -->
+                    <div>
+                      <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px;">Choose platforms to add:</p>
+                      <div class="platform-chips" id="platform-chips">
+
+                        <button type="button" class="platform-chip" data-platform="linkedin">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                          LinkedIn
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="naukri">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+                          Naukri
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="indeed">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 0C5.15 0 0 5.15 0 11.5S5.15 23 11.5 23 23 17.85 23 11.5 17.85 0 11.5 0zM9.5 17.5H7v-8h2.5v8zm-1.25-9.1a1.45 1.45 0 1 1 0-2.9 1.45 1.45 0 0 1 0 2.9zM17 17.5h-2.5V13c0-.9-.3-1.5-1.1-1.5-.6 0-.95.4-1.1.8-.05.15-.07.35-.07.55v4.65H9.75V9.5h2.5v1.1c.35-.5.9-1.25 2.2-1.25 1.6 0 2.8 1.05 2.8 3.3v4.85z"/></svg>
+                          Indeed
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="github">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+                          GitHub
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="portfolio">
+                          <span class="chip-check">✓</span>
+                          <i data-lucide="globe" style="width:16px;height:16px;"></i>
+                          Portfolio
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="twitter">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.748l7.73-8.835L1.254 2.25H8.08l4.254 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg>
+                          Twitter / X
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="behance">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.938 4.503c.702 0 1.34.06 1.92.188.577.13 1.07.33 1.485.61.41.28.733.65.96 1.12.225.47.34 1.05.34 1.73 0 .74-.17 1.36-.507 1.86-.338.5-.837.9-1.502 1.22.906.26 1.576.72 2.022 1.37.448.66.665 1.45.665 2.36 0 .75-.14 1.39-.42 1.93-.28.55-.67 1-.155 1.36-.49.36-1.055.63-1.69.8-.63.17-1.3.25-1.99.25H0V4.51h6.938v-.007zM16.94 16.665c.44.428 1.073.643 1.894.643.59 0 1.1-.148 1.53-.447.424-.29.68-.61.78-.94h2.588c-.403 1.28-1.048 2.2-1.9 2.75-.85.56-1.884.83-3.08.83-.837 0-1.584-.13-2.272-.4-.673-.27-1.24-.65-1.72-1.14-.464-.49-.823-1.08-1.077-1.77-.253-.69-.373-1.45-.373-2.27 0-.803.13-1.54.396-2.22.263-.69.637-1.28 1.12-1.78.482-.5 1.054-.895 1.716-1.18.66-.285 1.393-.426 2.2-.426.896 0 1.682.175 2.363.53.68.355 1.24.83 1.67 1.44.433.605.74 1.3.93 2.08.19.78.25 1.6.19 2.44h-7.59c0 .84.218 1.5.67 1.96zm2.17-9.16h-5.02V5.69h5.02v1.82l-.003-.005zm-2.19 3.485c-.36.38-.56.918-.56 1.63h4.625c-.07-.72-.273-1.264-.64-1.64-.367-.376-.875-.565-1.52-.565-.68 0-1.15.19-1.507.575zm-10.48 4.31c.35 0 .67-.03.97-.09.3-.06.56-.17.78-.31.22-.14.394-.34.52-.58.127-.24.19-.55.19-.93 0-.74-.207-1.28-.623-1.62-.42-.34-.99-.51-1.72-.51H2.67v4.04h3.77v-.001zm-.23-6.45c.56 0 1.03-.14 1.41-.42.38-.28.57-.73.57-1.35 0-.34-.06-.62-.18-.86-.12-.24-.29-.43-.5-.58-.21-.15-.45-.25-.72-.31-.27-.06-.55-.09-.85-.09H2.67v3.61h3.54z"/></svg>
+                          Behance
+                        </button>
+
+                        <button type="button" class="platform-chip" data-platform="dribbble">
+                          <span class="chip-check">✓</span>
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 24C5.385 24 0 18.615 0 12S5.385 0 12 0s12 5.385 12 12-5.385 12-12 12zm10.12-10.358c-.35-.11-3.17-.953-6.384-.438 1.34 3.684 1.887 6.684 1.992 7.308 2.3-1.555 3.936-4.02 4.395-6.87zm-6.115 7.808c-.153-.9-.75-4.032-2.19-7.77l-.066.02c-5.79 2.015-7.86 6.017-8.04 6.4 1.73 1.35 3.92 2.166 6.29 2.166 1.42 0 2.77-.29 4-.816zm-11.62-2.073c.232-.4 3.045-5.055 8.332-6.765.135-.045.27-.084.405-.12-.26-.585-.54-1.167-.832-1.74C7.17 11.775 2.206 11.84 1.756 11.84c-.037 0-.75.002-1.186-.02.003.048.003.098.003.148 0 2.882 1.086 5.52 2.867 7.51h.003zm-3.65-9.358c.445.014 4.728.09 9.275-1.218-.338-.61-.7-1.21-1.07-1.794-4.29 1.28-8.48 1.22-8.844 1.21-.013.192-.02.388-.02.584 0 .418.023.83.658 1.218zm4.44-6.21c.4.685.77 1.39 1.113 2.096 4.177-1.668 6.208-4.2 6.435-4.496-1.745-1.547-4.03-2.49-6.55-2.49-1.427 0-2.787.302-4.015.84.286.49.628 1.013 1.016 1.55zm9.168-1.244c-.26.33-2.44 2.963-6.46 4.785.266.566.52 1.14.756 1.72.082.198.162.398.24.6 3.408-.43 6.806.258 7.14.33-.026-2.738-1.027-5.245-2.676-7.435z"/></svg>
+                          Dribbble
+                        </button>
+
+                      </div>
+                    </div>
+
+                    <!-- Dynamic URL Inputs (shown when chip is selected) -->
+                    <div class="profile-link-inputs" id="profile-link-inputs">
+
+                      <!-- LinkedIn -->
+                      <div class="profile-link-field" id="field-linkedin" data-platform="linkedin">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          LinkedIn Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-linkedin">
+                            <option value="https://linkedin.com/in/">linkedin.com/in/</option>
+                            <option value="https://linkedin.com/company/">linkedin.com/company/</option>
+                            <option value="https://linkedin.com/pub/">linkedin.com/pub/</option>
+                          </select>
+                          <input type="text" id="url-linkedin" class="url-slug-input" placeholder="your-username">
+                        </div>
+                      </div>
+
+                      <!-- Naukri -->
+                      <div class="profile-link-field" id="field-naukri" data-platform="naukri">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          Naukri Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-naukri">
+                            <option value="https://naukri.com/mnjuser/profile?id=">naukri.com/mnjuser/profile?id=</option>
+                            <option value="https://naukri.com/">naukri.com/</option>
+                          </select>
+                          <input type="text" id="url-naukri" class="url-slug-input" placeholder="profile-id">
+                        </div>
+                      </div>
+
+                      <!-- Indeed -->
+                      <div class="profile-link-field" id="field-indeed" data-platform="indeed">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          Indeed Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-indeed">
+                            <option value="https://profile.indeed.com/p/">profile.indeed.com/p/</option>
+                            <option value="https://indeed.com/r/">indeed.com/r/</option>
+                          </select>
+                          <input type="text" id="url-indeed" class="url-slug-input" placeholder="username">
+                        </div>
+                      </div>
+
+                      <!-- GitHub -->
+                      <div class="profile-link-field" id="field-github" data-platform="github">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          GitHub Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-github">
+                            <option value="https://github.com/">github.com/</option>
+                            <option value="https://github.com/orgs/">github.com/orgs/</option>
+                            <option value="https://gist.github.com/">gist.github.com/</option>
+                          </select>
+                          <input type="text" id="url-github" class="url-slug-input" placeholder="username">
+                        </div>
+                      </div>
+
+                      <!-- Portfolio -->
+                      <div class="profile-link-field" id="field-portfolio" data-platform="portfolio">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          Portfolio / Personal Website
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-portfolio">
+                            <option value="https://">https://</option>
+                            <option value="http://">http://</option>
+                          </select>
+                          <input type="text" id="url-portfolio" class="url-slug-input" placeholder="yourname.dev">
+                        </div>
+                      </div>
+
+                      <!-- Twitter / X -->
+                      <div class="profile-link-field" id="field-twitter" data-platform="twitter">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          Twitter / X Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-twitter">
+                            <option value="https://x.com/">x.com/</option>
+                            <option value="https://twitter.com/">twitter.com/</option>
+                          </select>
+                          <input type="text" id="url-twitter" class="url-slug-input" placeholder="username">
+                        </div>
+                      </div>
+
+                      <!-- Behance -->
+                      <div class="profile-link-field" id="field-behance" data-platform="behance">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          Behance Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-behance">
+                            <option value="https://www.behance.net/">behance.net/</option>
+                          </select>
+                          <input type="text" id="url-behance" class="url-slug-input" placeholder="username">
+                        </div>
+                      </div>
+
+                      <!-- Dribbble -->
+                      <div class="profile-link-field" id="field-dribbble" data-platform="dribbble">
+                        <label class="profile-link-label">
+                          <span class="label-dot"></span>
+                          Dribbble Profile URL
+                        </label>
+                        <div class="url-input-group">
+                          <select class="url-prefix-select" id="prefix-dribbble">
+                            <option value="https://dribbble.com/">dribbble.com/</option>
+                          </select>
+                          <input type="text" id="url-dribbble" class="url-slug-input" placeholder="username">
+                        </div>
+                      </div>
+
+                    </div>
+
+                  </div>
+                  <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save Profile Links</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+
+
+
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Page Logic Scripts -->
+  <script type="module" src="js/settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the user is the owner of the document
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // 1. User profiles and settings configurations
+    match /user_settings/{userId} {
+      allow read, write: if isAuthenticated() && isOwner(userId);
+    }
+
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && isOwner(userId);
+    }
+
+    // 2. Job applications records rules
+    match /applications/{appId} {
+      allow read, write, delete: if isAuthenticated() && 
+        (resource == null || resource.data.userId == request.auth.uid) &&
+        (request.resource == null || request.resource.data.userId == request.auth.uid);
+    }
+
+    // 3. Saved Jobs bookmark rules
+    match /savedJobs/{savedId} {
+      allow read, write, delete: if isAuthenticated() && 
+        (resource == null || resource.data.userId == request.auth.uid) &&
+        (request.resource == null || request.resource.data.userId == request.auth.uid);
+    }
+
+    // 4. Notifications center rules
+    match /notifications/{notifId} {
+      allow read, write, delete: if isAuthenticated() && 
+        (resource == null || resource.data.userId == request.auth.uid) &&
+        (request.resource == null || request.resource.data.userId == request.auth.uid);
+    }
+
+    // 5. Jobs discovery list (Public read access, Admin write access)
+    match /jobs/{jobId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only writeable via server backend processes
+    }
+
+  }
+}

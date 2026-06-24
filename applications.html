@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobPilot AI - Applications Tracker</title>
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/components.css">
+  
+  <!-- Theme Loader Script (Avoid render flashing) & Event Patching -->
+  <script>
+    // Intercept deprecated event listener to silence console warnings
+    (function() {
+      const original = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function(type, ...args) {
+        if (type === 'DOMNodeInsertedIntoDocument') return;
+        return original.apply(this, [type, ...args]);
+      };
+    })();
+
+    const theme = localStorage.getItem('jobpilot_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  </script>
+  
+  <!-- Lucide Vector Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    /* Tabs for View Switcher */
+    .view-toggle-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .view-selector {
+      display: flex;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 4px;
+    }
+    
+    .view-btn {
+      background: none;
+      border: none;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+    }
+    
+    .view-btn.active {
+      background-color: var(--primary-light);
+      color: var(--primary);
+    }
+
+    /* printable summary layout */
+    #printable-summary {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-logo">
+          <i data-lucide="navigation"></i>
+        </div>
+        <span class="brand-name">JobPilot AI</span>
+      </div>
+      
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="menu-item">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="applications.html" class="menu-item active">
+          <i data-lucide="briefcase"></i>
+          <span>Applications</span>
+        </a>
+        <a href="analytics.html" class="menu-item">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Analytics</span>
+        </a>
+        <div class="sidebar-separator" style="margin: 10px 0; border-top: 1px solid var(--border-color); opacity: 0.3;"></div>
+        <a href="settings.html" class="menu-item">
+          <i data-lucide="user"></i>
+          <span>Profile Settings</span>
+        </a>
+        <a href="resume-analyzer.html" class="menu-item">
+          <i data-lucide="file-text"></i>
+          <span>AI Resume Analyzer</span>
+        </a>
+        <a href="preferences.html" class="menu-item">
+          <i data-lucide="sliders"></i>
+          <span>Preferences</span>
+        </a>
+        <a href="auto-apply.html" class="menu-item">
+          <i data-lucide="bot"></i>
+          <span>AI Auto-Apply Agent</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="user-avatar">JP</div>
+        <div class="user-info">
+          <span class="user-name">Loading...</span>
+          <span class="user-email">Loading...</span>
+        </div>
+        <button class="logout-btn" title="Sign Out">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+      
+      <!-- Top Action Bar -->
+      <header class="main-header">
+        <div class="header-title-wrapper">
+          <button class="menu-toggle">
+            <i data-lucide="menu"></i>
+          </button>
+          <h1 class="header-title">Applications Tracker</h1>
+        </div>
+        
+        <div class="header-actions">
+          <button class="theme-toggle-btn" title="Switch Theme">
+            <i data-lucide="moon" class="moon-icon"></i>
+            <i data-lucide="sun" class="sun-icon"></i>
+          </button>
+          
+          <div class="notif-btn-wrapper">
+            <button class="notif-btn" title="Notifications">
+              <i data-lucide="bell"></i>
+              <span class="notif-badge" style="display: none;">0</span>
+            </button>
+            <div class="notif-dropdown">
+              <div class="notif-header">
+                <h4>Notifications</h4>
+                <button class="clear-notifs-btn">Clear All</button>
+              </div>
+              <div class="notif-list">
+                <div class="notif-empty">No alerts.</div>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" id="btn-add-app">
+            <i data-lucide="plus"></i>
+            <span>Log Application</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content">
+        
+        <!-- View Toggle & Search Filters -->
+        <div class="view-toggle-bar">
+          <div class="view-selector">
+            <button class="view-btn active" id="btn-view-kanban">
+              <i data-lucide="layout-grid"></i>
+              <span>Kanban Board</span>
+            </button>
+            <button class="view-btn" id="btn-view-table">
+              <i data-lucide="list"></i>
+              <span>Table List</span>
+            </button>
+          </div>
+
+          <!-- Filters & Actions -->
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="search-apps" class="form-control" placeholder="Search title or company..." style="max-width: 200px;">
+            
+            <select id="filter-source" class="form-control" style="max-width: 140px;">
+              <option value="all">All Sources</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Indeed">Indeed</option>
+              <option value="Naukri">Naukri</option>
+              <option value="Glassdoor">Glassdoor</option>
+              <option value="Referral">Referral</option>
+              <option value="Other">Other</option>
+            </select>
+
+            <button class="btn btn-outline" id="btn-export-csv" title="Export to CSV">
+              <i data-lucide="download"></i>
+              <span>Export CSV</span>
+            </button>
+            
+            <button class="btn btn-outline" id="btn-print-pdf" title="Export to PDF">
+              <i data-lucide="printer"></i>
+              <span>Print Details</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 1: Kanban Board View -->
+        <div id="view-kanban-container" class="kanban-container">
+          <!-- Columns populated by JS -->
+          <div class="kanban-column" data-status="applied">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title"><i data-lucide="send" style="color:var(--info);width:16px;"></i> Applied</span>
+              <span class="kanban-card-count">0</span>
+            </div>
+            <div class="kanban-card-list"></div>
+          </div>
+
+          <div class="kanban-column" data-status="pending">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title"><i data-lucide="clock" style="color:var(--warning);width:16px;"></i> Pending Review</span>
+              <span class="kanban-card-count">0</span>
+            </div>
+            <div class="kanban-card-list"></div>
+          </div>
+
+          <div class="kanban-column" data-status="interview">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title"><i data-lucide="calendar" style="color:var(--primary);width:16px;"></i> Interview</span>
+              <span class="kanban-card-count">0</span>
+            </div>
+            <div class="kanban-card-list"></div>
+          </div>
+
+          <div class="kanban-column" data-status="offer">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title"><i data-lucide="award" style="color:var(--success);width:16px;"></i> Offer</span>
+              <span class="kanban-card-count">0</span>
+            </div>
+            <div class="kanban-card-list"></div>
+          </div>
+
+          <div class="kanban-column" data-status="rejected">
+            <div class="kanban-column-header">
+              <span class="kanban-column-title"><i data-lucide="x-circle" style="color:var(--danger);width:16px;"></i> Rejected</span>
+              <span class="kanban-card-count">0</span>
+            </div>
+            <div class="kanban-card-list"></div>
+          </div>
+        </div>
+
+        <!-- Section 2: Table List View (Hidden by default) -->
+        <div id="view-table-container" style="display: none;">
+          <div class="table-container">
+            <table class="table" id="apps-list-table">
+              <thead>
+                <tr>
+                  <th>Job Title</th>
+                  <th>Company</th>
+                  <th>Location</th>
+                  <th>Salary</th>
+                  <th>Applied Date</th>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- JS Populated -->
+              </tbody>
+            </table>
+            
+            <!-- Table Pagination -->
+            <div class="pagination">
+              <span class="pagination-info" id="pagination-stats">Showing 1 to 5 of 12 applications</span>
+              <div class="pagination-buttons">
+                <button class="btn btn-secondary" id="pagination-prev" style="padding:6px 12px;"><i data-lucide="chevron-left"></i> Prev</button>
+                <button class="btn btn-secondary" id="pagination-next" style="padding:6px 12px;">Next <i data-lucide="chevron-right"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Dialog Popups: Edit Application Modal -->
+  <div class="modal-overlay" id="edit-app-modal">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Edit Application Log</h3>
+        <button class="modal-close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="edit-app-form">
+        <input type="hidden" id="edit-app-id">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 16px;">
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="edit-job-title">Job Title *</label>
+              <input type="text" id="edit-job-title" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-company">Company *</label>
+              <input type="text" id="edit-company" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="edit-location">Location</label>
+              <input type="text" id="edit-location" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-salary">Salary Range</label>
+              <input type="text" id="edit-salary" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="edit-status">Status</label>
+              <select id="edit-status" class="form-control">
+                <option value="applied">Applied</option>
+                <option value="pending">Pending Review</option>
+                <option value="interview">Interview Scheduled</option>
+                <option value="offer">Offer Received</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-source">Source</label>
+              <select id="edit-source" class="form-control">
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Indeed">Indeed</option>
+                <option value="Naukri">Naukri</option>
+                <option value="Glassdoor">Glassdoor</option>
+                <option value="Referral">Referral</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="edit-followup-date">Follow-up Reminder Date</label>
+              <input type="date" id="edit-followup-date" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-job-url">Job URL</label>
+              <input type="url" id="edit-job-url" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="edit-notes">Notes Section</label>
+            <textarea id="edit-notes" class="form-control" style="min-height: 80px;"></textarea>
+          </div>
+
+          <!-- Attachments Info -->
+          <div style="display: flex; gap: 20px; font-size: 0.8rem; background-color: var(--bg-surface-soft); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+            <div>
+              <span style="font-weight: 700; color: var(--text-muted);">Resume Used:</span>
+              <span id="edit-resume-tag" style="margin-left:4px;">None</span>
+            </div>
+            <div>
+              <span style="font-weight: 700; color: var(--text-muted);">Cover Letter Used:</span>
+              <span id="edit-letter-tag" style="margin-left:4px;">None</span>
+            </div>
+          </div>
+
+          <!-- History Timeline -->
+          <div>
+            <span class="form-label" style="display: block; margin-bottom: 8px;">Application Log History</span>
+            <div id="edit-history-list" style="display:flex; flex-direction:column; gap:6px; font-size: 0.75rem;">
+              <!-- Timelines populate here -->
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer" style="justify-content: space-between;">
+          <button type="button" class="btn btn-danger" id="btn-delete-app" style="padding: 10px 14px;">Delete Log</button>
+          <div style="display:flex; gap:12px;">
+            <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Print Layout Target -->
+  <div id="printable-summary" class="printable-area" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 10px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #7c3aed; padding-bottom: 12px; margin-bottom: 20px;">
+      <div>
+        <h1 style="font-size: 24px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.02em;">JobPilot AI</h1>
+        <p style="font-size: 12px; color: #64748b; margin: 4px 0 0 0; font-weight: 500;">Applications Tracking Summary Report</p>
+      </div>
+      <div style="text-align: right; font-size: 12px; color: #64748b; font-weight: 600;">
+        Date: <span id="print-date"></span>
+      </div>
+    </div>
+    <div id="print-rows-target"></div>
+  </div>
+
+  <!-- Page Logic Scripts -->
+  <script type="module" src="js/applications.js"></script>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobPilot AI - AI-Powered Job Application Manager</title>
+  <meta name="description"
+    content="Organize, track, and optimize your job applications with real-time analytics, ATS resume scans, and Google Sheets sync.">
+
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Theme Loader Script (Avoid render flashing) & Event Patching -->
+  <script>
+    // Intercept deprecated event listener to silence console warnings
+    (function() {
+      const original = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function(type, ...args) {
+        if (type === 'DOMNodeInsertedIntoDocument') return;
+        return original.apply(this, [type, ...args]);
+      };
+    })();
+
+    const theme = localStorage.getItem('jobpilot_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  </script>
+
+  <!-- Lucide Vector Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    /* Unique Landing Layout CSS */
+    .landing-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+
+      text-align: center;
+      padding: 100px 24px 60px 24px;
+      background: radial-gradient(circle at top, var(--primary-glow), transparent 60%);
+      position: relative;
+    }
+
+    .landing-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--primary-light);
+      color: var(--primary);
+      padding: 6px 14px;
+      border-radius: var(--radius-full);
+      font-size: 0.85rem;
+      font-weight: 700;
+      border: 1px solid hsla(var(--primary-hue), 85%, 60%, 0.15);
+      margin-bottom: 24px;
+      animation: slideUp 0.6s ease;
+    }
+
+    .landing-title {
+      font-size: 3.5rem;
+      font-weight: 800;
+      max-width: 800px;
+      margin-bottom: 20px;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .landing-subtitle {
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      max-width: 600px;
+      margin-bottom: 32px;
+      line-height: 1.6;
+    }
+
+    .landing-actions {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 60px;
+    }
+
+    .landing-nav {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px;
+      background-color: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+
+    .feature-section {
+      padding: 80px 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+      margin-top: 48px;
+    }
+
+    .feature-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+      box-shadow: var(--shadow-sm);
+      transition: all var(--transition-normal);
+    }
+
+    .feature-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .feature-icon-wrapper {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background-color: var(--primary-light);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .feature-card p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .landing-footer {
+      border-top: 1px solid var(--border-color);
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 768px) {
+      .landing-title {
+        font-size: 2.25rem;
+      }
+
+      .landing-nav {
+        padding: 0 20px;
+      }
+
+      .landing-actions {
+        flex-direction: column;
+        width: 100%;
+        max-width: 320px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Navigation Bar -->
+  <nav class="landing-nav">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div class="sidebar-logo">
+        <i data-lucide="navigation"></i>
+      </div>
+      <span class="brand-name" style="font-size:1.4rem;">JobPilot AI</span>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:16px;">
+      <button class="theme-toggle-btn" style="border:none;">
+        <i data-lucide="moon" class="moon-icon"></i>
+        <i data-lucide="sun" class="sun-icon"></i>
+      </button>
+      <a href="login.html" id="nav-auth-btn" class="btn btn-outline">Sign In</a>
+    </div>
+  </nav>
+
+  <!-- Hero Header -->
+  <header class="landing-hero">
+    <div class="landing-badge">
+      <i data-lucide="sparkles" style="width:16px;height:16px;"></i>
+      <span>AI-Powered Platform</span>
+    </div>
+    <h1 class="landing-title">Pilot Your Job Search to Success with AI</h1>
+    <p class="landing-subtitle">Discover open positions, audit resume ATS compatibility, generate custom cover letters,
+      and track applications on a visual Kanban board.</p>
+
+    <div class="landing-actions">
+      <a href="login.html" id="hero-get-started" class="btn btn-primary" style="padding:14px 28px; font-size:1rem;">Get
+        Started Free</a>
+      <a href="dashboard.html" class="btn btn-secondary" style="padding:14px 28px; font-size:1rem;">View Demo
+        Dashboard</a>
+    </div>
+
+  </header>
+
+  <!-- Showcase Grid -->
+  <section class="feature-section">
+    <h2 style="font-size:2rem; font-weight:800; text-align:center;">Maximize Interview Conversions</h2>
+    <p style="color:var(--text-muted); text-align:center; margin-top:8px;">Everything you need to discover and manage
+      job applications effectively.</p>
+
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon-wrapper">
+          <i data-lucide="layout-grid"></i>
+        </div>
+        <h3>Kanban Tracking Pipeline</h3>
+        <p>Organize applications into stages (Applied, Pending, Interview, Offer, Rejected) using dynamic drag-and-drop
+          lists.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon-wrapper">
+          <i data-lucide="search"></i>
+        </div>
+        <h3>Advanced Job Search</h3>
+        <p>Discover roles from top portals in real-time, filtered by experience levels, salaries, locations, and hybrid
+          configurations.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon-wrapper">
+          <i data-lucide="sparkles"></i>
+        </div>
+        <h3>AI ATS Audit Engine</h3>
+        <p>Extract core skills from resume uploads, generate ATS scores, verify matching percentages, and scan for
+          missing skills.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon-wrapper">
+          <i data-lucide="file-text"></i>
+        </div>
+        <h3>AI Cover Letter Writer</h3>
+        <p>Instantly construct structured, personalized cover letters tailored to specific company profiles and target
+          roles.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon-wrapper">
+          <i data-lucide="sheet"></i>
+        </div>
+        <h3>Google Sheets Auto-Sync</h3>
+        <p>Automatically sync application stages with Google Sheets in real-time, offering instant backup and data
+          portability.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon-wrapper">
+          <i data-lucide="bar-chart-2"></i>
+        </div>
+        <h3>Visual Metrics Analytics</h3>
+        <p>Review interactive conversion funnels, monthly volume logs, success graphs, and breakdowns of job portals.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="landing-footer">
+    <p>&copy; 2026 JobPilot AI. All rights reserved. Built using Firebase, Gemini AI, and Google Sheets SDKs.</p>
+  </footer>
+
+  <!-- Script initialization -->
+  <script type="module">
+    import { getCurrentUser } from './js/auth.js';
+    import { initTheme, initIcons } from './js/ui.js';
+
+    // Initialize layout themes and vector icons
+    initTheme();
+    initIcons();
+
+    // Check if user session exists to toggle landing buttons
+    const user = getCurrentUser();
+    if (user) {
+      const authBtn = document.getElementById('nav-auth-btn');
+      const getStarted = document.getElementById('hero-get-started');
+
+      if (authBtn) {
+        authBtn.textContent = 'Dashboard';
+        authBtn.href = 'dashboard.html';
+        authBtn.className = 'btn btn-primary';
+      }
+      if (getStarted) {
+        getStarted.textContent = 'Launch Dashboard';
+        getStarted.href = 'dashboard.html';
+      }
+    }
+  </script>
+</body>
+
+</html>

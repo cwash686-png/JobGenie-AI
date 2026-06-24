@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobPilot AI - AI Auto-Apply Agent</title>
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/components.css">
+  
+  <!-- Theme Loader Script (Avoid render flashing) & Event Patching -->
+  <script>
+    // Intercept deprecated event listener to silence console warnings
+    (function() {
+      const original = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function(type, ...args) {
+        if (type === 'DOMNodeInsertedIntoDocument') return;
+        return original.apply(this, [type, ...args]);
+      };
+    })();
+
+    const theme = localStorage.getItem('jobpilot_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  </script>
+  
+  <!-- Lucide Vector Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    .settings-layout {
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    
+    .settings-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    /* Switch styles */
+    .switch-container {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+    .switch-container input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .switch-container .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border-color);
+      transition: .3s;
+      border-radius: 24px;
+    }
+    .switch-container .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--bg-surface);
+      transition: .3s;
+      border-radius: 50%;
+    }
+    .switch-container input:checked + .slider {
+      background-color: var(--primary);
+    }
+    .switch-container input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--text-inverse);
+    }
+
+    /* Terminal Glowing Console */
+    #terminal-screen::-webkit-scrollbar {
+      width: 8px;
+    }
+    #terminal-screen::-webkit-scrollbar-track {
+      background: #050b14;
+    }
+    #terminal-screen::-webkit-scrollbar-thumb {
+      background: #162a45;
+      border-radius: 4px;
+    }
+    #terminal-screen::-webkit-scrollbar-thumb:hover {
+      background: #254673;
+    }
+
+    .terminal-line {
+      line-height: 1.5;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+
+    .terminal-line.success {
+      color: #5af78e;
+    }
+
+    .terminal-line.warning {
+      color: #f3f99d;
+    }
+
+    .terminal-line.error {
+      color: #ff5c57;
+    }
+
+    .terminal-line.info {
+      color: #57c7ff;
+    }
+
+    /* === Profile Link Chips (auto-apply) === */
+    .platform-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .platform-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-full);
+      border: 1.5px solid var(--border-color);
+      background: var(--bg-surface-soft);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+    .platform-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+    .platform-chip.active {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+      box-shadow: 0 0 0 3px hsla(var(--primary-hue), 85%, 60%, 0.12);
+    }
+    .platform-chip svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    .platform-chip .chip-check {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      transition: all 0.2s ease;
+    }
+    .platform-chip.active .chip-check {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+    }
+    .profile-link-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .profile-link-field {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      animation: fadeIn 0.2s ease;
+    }
+    .profile-link-field.visible {
+      display: flex;
+    }
+    .profile-link-label-sm {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .profile-link-label-sm::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      flex-shrink: 0;
+    }
+    /* URL input group */
+    .url-input-group {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      background: var(--bg-surface);
+    }
+    .url-input-group:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px hsla(var(--primary-hue), 85%, 60%, 0.12);
+    }
+    .url-prefix-select {
+      border: none;
+      background: var(--bg-surface-soft);
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0 8px;
+      border-right: 1.5px solid var(--border-color);
+      cursor: pointer;
+      outline: none;
+      min-width: 0;
+      max-width: 185px;
+      flex-shrink: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238899a6' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 6px center;
+      padding-right: 20px;
+    }
+    .url-prefix-select:focus {
+      background-color: var(--primary-light);
+      color: var(--primary);
+    }
+    .url-slug-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      padding: 8px 12px;
+      outline: none;
+      min-width: 0;
+    }
+    .url-slug-input::placeholder {
+      color: var(--text-muted);
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-logo">
+          <i data-lucide="navigation"></i>
+        </div>
+        <span class="brand-name">JobPilot AI</span>
+      </div>
+      
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="menu-item">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="applications.html" class="menu-item">
+          <i data-lucide="briefcase"></i>
+          <span>Applications</span>
+        </a>
+        <a href="analytics.html" class="menu-item">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Analytics</span>
+        </a>
+        <div class="sidebar-separator" style="margin: 10px 0; border-top: 1px solid var(--border-color); opacity: 0.3;"></div>
+        <a href="settings.html" class="menu-item">
+          <i data-lucide="user"></i>
+          <span>Profile Settings</span>
+        </a>
+        <a href="resume-analyzer.html" class="menu-item">
+          <i data-lucide="file-text"></i>
+          <span>AI Resume Analyzer</span>
+        </a>
+        <a href="preferences.html" class="menu-item">
+          <i data-lucide="sliders"></i>
+          <span>Preferences</span>
+        </a>
+        <a href="auto-apply.html" class="menu-item">
+          <i data-lucide="bot"></i>
+          <span>AI Auto-Apply Agent</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="user-avatar">JP</div>
+        <div class="user-info">
+          <span class="user-name">Loading...</span>
+          <span class="user-email">Loading...</span>
+        </div>
+        <button class="logout-btn" title="Sign Out">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+      
+      <!-- Top Action Bar -->
+      <header class="main-header">
+        <div class="header-title-wrapper">
+          <button class="menu-toggle">
+            <i data-lucide="menu"></i>
+          </button>
+          <h1 class="header-title">Settings</h1>
+        </div>
+        
+        <div class="header-actions">
+          <button class="theme-toggle-btn" title="Switch Theme">
+            <i data-lucide="moon" class="moon-icon"></i>
+            <i data-lucide="sun" class="sun-icon"></i>
+          </button>
+          
+          <div class="notif-btn-wrapper">
+            <button class="notif-btn" title="Notifications">
+              <i data-lucide="bell"></i>
+              <span class="notif-badge" style="display: none;">0</span>
+            </button>
+            <div class="notif-dropdown">
+              <div class="notif-header">
+                <h4>Notifications</h4>
+                <button class="clear-notifs-btn">Clear All</button>
+              </div>
+              <div class="notif-list">
+                <div class="notif-empty">No alerts.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content">
+        
+        <div class="settings-layout">
+          <!-- Right Panes Area -->
+          <div class="settings-panes">
+            
+            <section class="settings-pane" id="pane-auto-apply">
+              
+              <!-- Grid Layout for Settings and Stats -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start;">
+                
+                <!-- Left: Profiles and Integration -->
+                <div style="display: flex; flex-direction: column; gap: 24px;">
+                  
+                  <!-- Card: Job Board Access & Profile Links -->
+                  <div class="card">
+                    <div class="card-header">
+                      <h3 class="card-title">Job Board Access & Profile Links</h3>
+                      <span class="card-subtitle">Provide login credentials, active toggles, and professional links for automated applications</span>
+                    </div>
+                    <div class="card-body">
+                      <form id="auto-apply-credentials-form" style="display: flex; flex-direction: column; gap: 16px;">
+                        
+                        <!-- Professional Profile Links -->
+                        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 12px;">
+                          <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+                            <i data-lucide="link" style="width: 16px; height: 16px; color: var(--primary);"></i>
+                            Professional Profile Links
+                          </h4>
+                          <p style="font-size:0.75rem;color:var(--text-muted);margin:0;">Select the platforms you use — only chosen ones will be submitted with applications.</p>
+
+                          <!-- Platform Toggle Chips -->
+                          <div class="platform-chips" id="aa-platform-chips">
+
+                            <button type="button" class="platform-chip" data-platform="linkedin">
+                              <span class="chip-check">✓</span>
+                              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                              LinkedIn
+                            </button>
+
+                            <button type="button" class="platform-chip" data-platform="naukri">
+                              <span class="chip-check">✓</span>
+                              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+                              Naukri
+                            </button>
+
+                            <button type="button" class="platform-chip" data-platform="indeed">
+                              <span class="chip-check">✓</span>
+                              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 0C5.15 0 0 5.15 0 11.5S5.15 23 11.5 23 23 17.85 23 11.5 17.85 0 11.5 0zM9.5 17.5H7v-8h2.5v8zm-1.25-9.1a1.45 1.45 0 1 1 0-2.9 1.45 1.45 0 0 1 0 2.9zM17 17.5h-2.5V13c0-.9-.3-1.5-1.1-1.5-.6 0-.95.4-1.1.8-.05.15-.07.35-.07.55v4.65H9.75V9.5h2.5v1.1c.35-.5.9-1.25 2.2-1.25 1.6 0 2.8 1.05 2.8 3.3v4.85z"/></svg>
+                              Indeed
+                            </button>
+
+                            <button type="button" class="platform-chip" data-platform="github">
+                              <span class="chip-check">✓</span>
+                              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+                              GitHub
+                            </button>
+
+                            <button type="button" class="platform-chip" data-platform="portfolio">
+                              <span class="chip-check">✓</span>
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                              Portfolio
+                            </button>
+
+                            <button type="button" class="platform-chip" data-platform="twitter">
+                              <span class="chip-check">✓</span>
+                              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.748l7.73-8.835L1.254 2.25H8.08l4.254 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg>
+                              Twitter / X
+                            </button>
+
+                          </div>
+
+                          <!-- Dynamic URL Inputs -->
+                          <div class="profile-link-fields" id="aa-profile-link-fields">
+
+                            <div class="profile-link-field" id="aa-field-linkedin" data-platform="linkedin">
+                              <label class="profile-link-label-sm">LinkedIn Profile URL</label>
+                              <div class="url-input-group">
+                                <select class="url-prefix-select" id="aa-prefix-linkedin">
+                                  <option value="https://linkedin.com/in/">linkedin.com/in/</option>
+                                  <option value="https://linkedin.com/company/">linkedin.com/company/</option>
+                                </select>
+                                <input type="text" id="aa-url-linkedin" class="url-slug-input" placeholder="your-username">
+                              </div>
+                            </div>
+
+                            <div class="profile-link-field" id="aa-field-naukri" data-platform="naukri">
+                              <label class="profile-link-label-sm">Naukri Profile URL</label>
+                              <div class="url-input-group">
+                                <select class="url-prefix-select" id="aa-prefix-naukri">
+                                  <option value="https://naukri.com/mnjuser/profile?id=">naukri.com/mnjuser/profile?id=</option>
+                                  <option value="https://naukri.com/">naukri.com/</option>
+                                </select>
+                                <input type="text" id="aa-url-naukri" class="url-slug-input" placeholder="profile-id">
+                              </div>
+                            </div>
+
+                            <div class="profile-link-field" id="aa-field-indeed" data-platform="indeed">
+                              <label class="profile-link-label-sm">Indeed Profile URL</label>
+                              <div class="url-input-group">
+                                <select class="url-prefix-select" id="aa-prefix-indeed">
+                                  <option value="https://profile.indeed.com/p/">profile.indeed.com/p/</option>
+                                  <option value="https://indeed.com/r/">indeed.com/r/</option>
+                                </select>
+                                <input type="text" id="aa-url-indeed" class="url-slug-input" placeholder="username">
+                              </div>
+                            </div>
+
+                            <div class="profile-link-field" id="aa-field-github" data-platform="github">
+                              <label class="profile-link-label-sm">GitHub Profile URL</label>
+                              <div class="url-input-group">
+                                <select class="url-prefix-select" id="aa-prefix-github">
+                                  <option value="https://github.com/">github.com/</option>
+                                  <option value="https://github.com/orgs/">github.com/orgs/</option>
+                                  <option value="https://gist.github.com/">gist.github.com/</option>
+                                </select>
+                                <input type="text" id="aa-url-github" class="url-slug-input" placeholder="username">
+                              </div>
+                            </div>
+
+                            <div class="profile-link-field" id="aa-field-portfolio" data-platform="portfolio">
+                              <label class="profile-link-label-sm">Portfolio / Personal Website</label>
+                              <div class="url-input-group">
+                                <select class="url-prefix-select" id="aa-prefix-portfolio">
+                                  <option value="https://">https://</option>
+                                  <option value="http://">http://</option>
+                                </select>
+                                <input type="text" id="aa-url-portfolio" class="url-slug-input" placeholder="yourname.dev">
+                              </div>
+                            </div>
+
+                            <div class="profile-link-field" id="aa-field-twitter" data-platform="twitter">
+                              <label class="profile-link-label-sm">Twitter / X Profile URL</label>
+                              <div class="url-input-group">
+                                <select class="url-prefix-select" id="aa-prefix-twitter">
+                                  <option value="https://x.com/">x.com/</option>
+                                  <option value="https://twitter.com/">twitter.com/</option>
+                                </select>
+                                <input type="text" id="aa-url-twitter" class="url-slug-input" placeholder="username">
+                              </div>
+                            </div>
+
+                          </div>
+                        </div>
+
+                        <!-- LinkedIn Account Credentials -->
+                        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 8px;">
+                          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                            <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+                              <i data-lucide="lock" style="width: 16px; height: 16px; color: var(--primary);"></i>
+                              LinkedIn Account
+                            </h4>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; user-select: none; margin-bottom: 0;">
+                              <input type="checkbox" id="board-enabled-linkedin" checked style="accent-color: var(--primary); width: 14px; height: 14px;">
+                              Active
+                            </label>
+                          </div>
+                          <div id="linkedin-inputs-container">
+                            <div class="form-row">
+                              <div class="form-group">
+                                <label class="form-label" for="linkedin-email">Email / Username</label>
+                                <input type="email" id="linkedin-email" class="form-control" placeholder="username@email.com">
+                              </div>
+                              <div class="form-group">
+                                <label class="form-label" for="linkedin-password">Password</label>
+                                <input type="password" id="linkedin-password" class="form-control" placeholder="••••••••">
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Naukri -->
+                        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 8px;">
+                          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                            <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+                              <i data-lucide="lock" style="width: 16px; height: 16px; color: var(--primary);"></i>
+                              Naukri Account
+                            </h4>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; user-select: none; margin-bottom: 0;">
+                              <input type="checkbox" id="board-enabled-naukri" checked style="accent-color: var(--primary); width: 14px; height: 14px;">
+                              Active
+                            </label>
+                          </div>
+                          <div id="naukri-inputs-container">
+                            <div class="form-row">
+                              <div class="form-group">
+                                <label class="form-label" for="naukri-email">Email / Username</label>
+                                <input type="email" id="naukri-email" class="form-control" placeholder="username@email.com">
+                              </div>
+                              <div class="form-group">
+                                <label class="form-label" for="naukri-password">Password</label>
+                                <input type="password" id="naukri-password" class="form-control" placeholder="••••••••">
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <!-- Indeed -->
+                        <div style="margin-bottom: 8px;">
+                          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                            <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+                              <i data-lucide="lock" style="width: 16px; height: 16px; color: var(--primary);"></i>
+                              Indeed Account
+                            </h4>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; user-select: none; margin-bottom: 0;">
+                              <input type="checkbox" id="board-enabled-indeed" checked style="accent-color: var(--primary); width: 14px; height: 14px;">
+                              Active
+                            </label>
+                          </div>
+                          <div id="indeed-inputs-container">
+                            <div class="form-row">
+                              <div class="form-group">
+                                <label class="form-label" for="indeed-email">Email / Username</label>
+                                <input type="email" id="indeed-email" class="form-control" placeholder="username@email.com">
+                              </div>
+                              <div class="form-group">
+                                <label class="form-label" for="indeed-password">Password</label>
+                                <input type="password" id="indeed-password" class="form-control" placeholder="••••••••">
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <button type="submit" class="btn btn-primary">Save Settings</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+
+                  <!-- Card 2: Google Sheets Integration -->
+                  <div class="card">
+                    <div class="card-header">
+                      <h3 class="card-title">Google Sheets Application Log</h3>
+                      <span class="card-subtitle">Connect a Google Excel sheet to automatically log applied jobs and daily counts</span>
+                    </div>
+                    <div class="card-body">
+                      <form id="auto-apply-sheet-form" style="display: flex; flex-direction: column; gap: 16px;">
+                        <div class="form-group">
+                          <label class="form-label" for="auto-sheet-url">Google Spreadsheet URL</label>
+                          <input type="url" id="auto-sheet-url" class="form-control" placeholder="https://docs.google.com/spreadsheets/d/.../edit">
+                          <span style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Paste an existing spreadsheet link or let the agent generate one.</span>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                          <button type="submit" class="btn btn-primary" id="btn-save-sheet-url">Attach Sheet</button>
+                          <button type="button" class="btn btn-secondary" id="btn-create-sheet">Create & Sync New Sheet</button>
+                        </div>
+                        
+                        <div id="sheets-connection-badge" style="display: none; align-items: center; gap: 8px; margin-top: 12px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background-color: var(--bg-surface-soft);">
+                          <i data-lucide="check-circle" style="color: var(--success); width: 18px; height: 18px;"></i>
+                          <div style="flex-grow: 1;">
+                            <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-main);">Connected to Google Sheets</div>
+                            <div style="font-size: 0.7rem; color: var(--text-muted);">Applications are synced automatically.</div>
+                          </div>
+                          <a id="auto-sheet-view-link" href="#" target="_blank" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.75rem;">View Sheet</a>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+
+                </div>
+
+                <!-- Right: Configuration & Running Status -->
+                <div style="display: flex; flex-direction: column; gap: 24px;">
+                  
+                  <!-- Card 3: Agent Configuration -->
+                  <div class="card">
+                    <div class="card-header">
+                      <h3 class="card-title">Agent Configuration</h3>
+                      <span class="card-subtitle">Set daily parameters for the automated AI background crawler</span>
+                    </div>
+                    <div class="card-body" style="display: flex; flex-direction: column; gap: 20px;">
+                      
+                      <!-- Daily Slider -->
+                      <div class="form-group">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                          <label class="form-label" for="auto-daily-limit">Daily Application Limit</label>
+                          <span id="auto-limit-val" style="font-size: 0.9rem; font-weight: 700; color: var(--primary);">200 / day</span>
+                        </div>
+                        <input type="range" id="auto-daily-limit" min="0" max="200" step="10" value="200" style="width: 100%; height: 6px; border-radius: var(--radius-full); background: var(--bg-surface-soft); cursor: pointer; accent-color: var(--primary);">
+                        <span style="font-size: 0.75rem; color: var(--text-muted); margin-top: 6px;">Default limit is 200 jobs/day. Recommended range is 50 - 150 to bypass API thresholds.</span>
+                      </div>
+
+                      <!-- Target Job Types -->
+                      <div class="form-group">
+                        <label class="form-label" style="margin-bottom: 10px; display: block;">Target Job Types</label>
+                        <div style="display: flex; gap: 20px; align-items: center; padding: 12px 16px; background-color: var(--bg-surface-soft); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0;">
+                            <input type="checkbox" id="job-type-fulltime" checked style="accent-color: var(--primary); width: 16px; height: 16px;">
+                            Full-time Jobs
+                          </label>
+                          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0;">
+                            <input type="checkbox" id="job-type-parttime" checked style="accent-color: var(--primary); width: 16px; height: 16px;">
+                            Part-time Jobs
+                          </label>
+                          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--text-main); margin-bottom: 0;">
+                            <input type="checkbox" id="job-type-internship" checked style="accent-color: var(--primary); width: 16px; height: 16px;">
+                            Internships
+                          </label>
+                        </div>
+                        <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 6px;">The agent will only apply to positions matching these categories.</span>
+                      </div>
+
+                      <!-- Toggle Enable with Preferred Run Time Picker -->
+                      <div style="display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; background-color: var(--bg-surface-soft); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                          <div>
+                            <div style="font-size: 0.85rem; font-weight: 700;">Enable Daily Auto-Apply Scheduler</div>
+                            <div id="scheduler-desc" style="font-size: 0.75rem; color: var(--text-muted);">Automatically runs matching jobs check at 00:00 UTC daily.</div>
+                          </div>
+                          <label class="switch-container">
+                            <input type="checkbox" id="auto-scheduler-toggle">
+                            <span class="slider"></span>
+                          </label>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 4px;">
+                          <label class="form-label" for="auto-scheduler-time" style="margin-bottom: 0; font-size: 0.8rem; font-weight: 600;">Preferred Run Time:</label>
+                          <input type="time" id="auto-scheduler-time" class="form-control" value="00:00" style="padding: 4px 8px; font-size: 0.8rem; width: auto; min-height: unset; height: 32px;">
+                          <select id="auto-scheduler-timezone" class="form-control" style="padding: 4px 8px; font-size: 0.8rem; width: auto; min-height: unset; height: 32px; font-weight: 600; color: var(--text-main); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background-color: var(--bg-surface-soft); cursor: pointer;">
+                            <option value="UTC">UTC</option>
+                            <option value="IST">IST (India)</option>
+                            <option value="EST">EST (US Eastern)</option>
+                            <option value="PST">PST (US Pacific)</option>
+                            <option value="GMT">GMT (London)</option>
+                          </select>
+                          <button type="button" class="btn btn-secondary" id="btn-scheduler-run-now" style="padding: 4px 12px; font-size: 0.8rem; min-height: unset; height: 32px; margin-left: auto; display: inline-flex; align-items: center; gap: 6px;">
+                            <i data-lucide="play" style="width: 12px; height: 12px;"></i>
+                            <span>Run Now</span>
+                          </button>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+
+                  <!-- Card 4: Daily Metrics -->
+                  <div class="card">
+                    <div class="card-header">
+                      <h3 class="card-title">Today's Activity Metrics</h3>
+                    </div>
+                    <div class="card-body" style="padding: 16px 24px;">
+                      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+                        
+                        <!-- Metric 1: Scanned -->
+                        <div style="text-align: center; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-surface-soft);">
+                          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Scanned</div>
+                          <div id="stats-scanned-count" style="font-size: 1.5rem; font-weight: 800; color: var(--info); margin-top: 4px;">0</div>
+                        </div>
+
+                        <!-- Metric 2: Applied -->
+                        <div style="text-align: center; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-surface-soft);">
+                          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Applied</div>
+                          <div id="stats-applied-count" style="font-size: 1.5rem; font-weight: 800; color: var(--success); margin-top: 4px;">0</div>
+                        </div>
+
+                        <!-- Metric 3: Remaining -->
+                        <div style="text-align: center; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-surface-soft);">
+                          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Limit</div>
+                          <div id="stats-limit-count" style="font-size: 1.5rem; font-weight: 800; color: var(--primary); margin-top: 4px;">200</div>
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+
+              </div>
+
+              <!-- Real-time Agent Terminal Console Card (Full width below) -->
+              <div class="card">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                  <div>
+                    <h3 class="card-title">Live Agent Console</h3>
+                    <span class="card-subtitle">Monitor AI automation parsing, resume generation, and job logs in real-time</span>
+                  </div>
+                  <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" id="btn-agent-start">
+                      <i data-lucide="play"></i>
+                      <span>Start Agent Run</span>
+                    </button>
+                    <button class="btn btn-secondary" id="btn-agent-pause" disabled>
+                      <i data-lucide="pause"></i>
+                      <span>Pause Agent</span>
+                    </button>
+                    <button class="btn btn-secondary" id="btn-agent-clear" title="Clear Console">
+                      <i data-lucide="trash-2"></i>
+                      <span>Clear Logs</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="card-body" style="padding: 16px;">
+                  <div id="terminal-screen" style="background-color: #050b14; color: #4af626; font-family: 'Courier New', Courier, monospace; border: 1px solid #162a45; padding: 16px; border-radius: var(--radius-md); height: 300px; overflow-y: auto; text-shadow: 0 0 2px #4af626; box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.9); scroll-behavior: smooth;">
+                    <div style="color: #6a9f5c; font-style: italic;">// JobPilot AI Agent Terminal Version 1.0.0</div>
+                    <div style="color: #6a9f5c; font-style: italic;">// Connection secure. Ready to scan open positions.</div>
+                    <div class="terminal-line" style="margin-top: 8px;">&gt; click "Start Agent Run" to initialize.</div>
+                  </div>
+                </div>
+              </div>
+
+            </section>
+
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Page Logic Scripts -->
+  <script type="module" src="js/auto-apply.js"></script>
+</body>
+</html>

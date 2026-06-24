@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobPilot AI - Preferences</title>
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/components.css">
+  
+  <!-- Theme Loader Script (Avoid render flashing) & Event Patching -->
+  <script>
+    // Intercept deprecated event listener to silence console warnings
+    (function() {
+      const original = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function(type, ...args) {
+        if (type === 'DOMNodeInsertedIntoDocument') return;
+        return original.apply(this, [type, ...args]);
+      };
+    })();
+
+    const theme = localStorage.getItem('jobpilot_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  </script>
+  
+  <!-- Lucide Vector Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    .settings-layout {
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    
+    .settings-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      animation: fadeIn 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-logo">
+          <i data-lucide="navigation"></i>
+        </div>
+        <span class="brand-name">JobPilot AI</span>
+      </div>
+      
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="menu-item">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="applications.html" class="menu-item">
+          <i data-lucide="briefcase"></i>
+          <span>Applications</span>
+        </a>
+        <a href="analytics.html" class="menu-item">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Analytics</span>
+        </a>
+        <div class="sidebar-separator" style="margin: 10px 0; border-top: 1px solid var(--border-color); opacity: 0.3;"></div>
+        <a href="settings.html" class="menu-item">
+          <i data-lucide="user"></i>
+          <span>Profile Settings</span>
+        </a>
+        <a href="resume-analyzer.html" class="menu-item">
+          <i data-lucide="file-text"></i>
+          <span>AI Resume Analyzer</span>
+        </a>
+        <a href="preferences.html" class="menu-item">
+          <i data-lucide="sliders"></i>
+          <span>Preferences</span>
+        </a>
+        <a href="auto-apply.html" class="menu-item">
+          <i data-lucide="bot"></i>
+          <span>AI Auto-Apply Agent</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="user-avatar">JP</div>
+        <div class="user-info">
+          <span class="user-name">Loading...</span>
+          <span class="user-email">Loading...</span>
+        </div>
+        <button class="logout-btn" title="Sign Out">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+      
+      <!-- Top Action Bar -->
+      <header class="main-header">
+        <div class="header-title-wrapper">
+          <button class="menu-toggle">
+            <i data-lucide="menu"></i>
+          </button>
+          <h1 class="header-title">Settings</h1>
+        </div>
+        
+        <div class="header-actions">
+          <button class="theme-toggle-btn" title="Switch Theme">
+            <i data-lucide="moon" class="moon-icon"></i>
+            <i data-lucide="sun" class="sun-icon"></i>
+          </button>
+          
+          <div class="notif-btn-wrapper">
+            <button class="notif-btn" title="Notifications">
+              <i data-lucide="bell"></i>
+              <span class="notif-badge" style="display: none;">0</span>
+            </button>
+            <div class="notif-dropdown">
+              <div class="notif-header">
+                <h4>Notifications</h4>
+                <button class="clear-notifs-btn">Clear All</button>
+              </div>
+              <div class="notif-list">
+                <div class="notif-empty">No alerts.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content">
+        
+        <div class="settings-layout">
+          <!-- Right Panes Area -->
+          <div class="settings-panes">
+            
+            <section class="settings-pane" id="pane-app">
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Preferences</h3>
+                </div>
+                <form id="preferences-form">
+                  <div class="card-body" style="display: flex; flex-direction: column; gap: 24px;">
+                    
+                    <!-- Theme -->
+                    <div class="form-group">
+                      <label class="form-label" for="pref-theme">Visual Interface Theme</label>
+                      <select id="pref-theme" class="form-control">
+                        <option value="light">Light Mode</option>
+                        <option value="dark">Dark Mode (Default)</option>
+                      </select>
+                    </div>
+
+                    <!-- Notifications -->
+                    <div>
+                      <span class="form-label" style="display: block; margin-bottom: 12px;">Alert and Notification Center Preferences</span>
+                      
+                      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 0.85rem;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                          <input type="checkbox" id="pref-notif-reminders" checked style="cursor: pointer;">
+                          <span>Enable follow-up reminders notifications</span>
+                        </label>
+                        
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                          <input type="checkbox" id="pref-notif-deadlines" checked style="cursor: pointer;">
+                          <span>Show deadline notices in dropdown drawer</span>
+                        </label>
+                        
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                          <input type="checkbox" id="pref-notif-emails" style="cursor: pointer;">
+                          <span>Enable email digests (Requires mailgun integrations)</span>
+                        </label>
+                      </div>
+                    </div>
+
+                  </div>
+                  <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Save Preferences</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Page Logic Scripts -->
+  <script type="module" src="js/preferences.js"></script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JobPilot AI - Analytics Dashboard</title>
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/components.css">
+  
+  <!-- Theme Loader Script (Avoid render flashing) & Event Patching -->
+  <script>
+    // Intercept deprecated event listener to silence console warnings
+    (function() {
+      const original = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function(type, ...args) {
+        if (type === 'DOMNodeInsertedIntoDocument') return;
+        return original.apply(this, [type, ...args]);
+      };
+    })();
+
+    const theme = localStorage.getItem('jobpilot_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  </script>
+  
+  <!-- Lucide Vector Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  
+  <!-- Chart.js CDN Library -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-logo">
+          <i data-lucide="navigation"></i>
+        </div>
+        <span class="brand-name">JobPilot AI</span>
+      </div>
+      
+      <nav class="sidebar-menu">
+        <a href="dashboard.html" class="menu-item">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </a>
+
+        <a href="applications.html" class="menu-item">
+          <i data-lucide="briefcase"></i>
+          <span>Applications</span>
+        </a>
+        <a href="analytics.html" class="menu-item active">
+          <i data-lucide="bar-chart-2"></i>
+          <span>Analytics</span>
+        </a>
+        <div class="sidebar-separator" style="margin: 10px 0; border-top: 1px solid var(--border-color); opacity: 0.3;"></div>
+        <a href="settings.html" class="menu-item">
+          <i data-lucide="user"></i>
+          <span>Profile Settings</span>
+        </a>
+        <a href="resume-analyzer.html" class="menu-item">
+          <i data-lucide="file-text"></i>
+          <span>AI Resume Analyzer</span>
+        </a>
+        <a href="preferences.html" class="menu-item">
+          <i data-lucide="sliders"></i>
+          <span>Preferences</span>
+        </a>
+        <a href="auto-apply.html" class="menu-item">
+          <i data-lucide="bot"></i>
+          <span>AI Auto-Apply Agent</span>
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <div class="user-avatar">JP</div>
+        <div class="user-info">
+          <span class="user-name">Loading...</span>
+          <span class="user-email">Loading...</span>
+        </div>
+        <button class="logout-btn" title="Sign Out">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Content -->
+    <main class="main-content">
+      
+      <!-- Top Action Bar -->
+      <header class="main-header">
+        <div class="header-title-wrapper">
+          <button class="menu-toggle">
+            <i data-lucide="menu"></i>
+          </button>
+          <h1 class="header-title">Analytics Dashboard</h1>
+        </div>
+        
+        <div class="header-actions">
+          <button class="theme-toggle-btn" title="Switch Theme">
+            <i data-lucide="moon" class="moon-icon"></i>
+            <i data-lucide="sun" class="sun-icon"></i>
+          </button>
+          
+          <div class="notif-btn-wrapper">
+            <button class="notif-btn" title="Notifications">
+              <i data-lucide="bell"></i>
+              <span class="notif-badge" style="display: none;">0</span>
+            </button>
+            <div class="notif-dropdown">
+              <div class="notif-header">
+                <h4>Notifications</h4>
+                <button class="clear-notifs-btn">Clear All</button>
+              </div>
+              <div class="notif-list">
+                <div class="notif-empty">No alerts.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content">
+        
+        <!-- Key Performance Indicator Cards -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Conversion Rate</span>
+              <span class="stat-value" id="stat-conversion-rate">0%</span>
+            </div>
+            <div class="stat-icon" style="background-color: var(--primary-light); color: var(--primary);">
+              <i data-lucide="trending-up"></i>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Interview Success</span>
+              <span class="stat-value" id="stat-interview-success">0%</span>
+            </div>
+            <div class="stat-icon" style="background-color: var(--info-light); color: var(--info);">
+              <i data-lucide="user-check"></i>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Primary Source</span>
+              <span class="stat-value" id="stat-top-source" style="font-size: 1.4rem; font-weight: 700; margin-top: 4px;">-</span>
+            </div>
+            <div class="stat-icon" style="background-color: var(--warning-light); color: var(--warning);">
+              <i data-lucide="compass"></i>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Total Logs Audit</span>
+              <span class="stat-value" id="stat-total-apps">0</span>
+            </div>
+            <div class="stat-icon" style="background-color: var(--success-light); color: var(--success);">
+              <i data-lucide="database"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Layout Grid -->
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px; flex-wrap: wrap;">
+          
+          <!-- Column 1: Application Trend over time -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Applications Timeline</h3>
+                <span class="card-subtitle">Volume of job submissions logged daily</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <canvas id="chart-timeline" style="width: 100%; height: 260px;"></canvas>
+            </div>
+          </div>
+
+          <!-- Column 2: Distribution by Source -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Job Sources</h3>
+                <span class="card-subtitle">Breakdown by portal channels</span>
+              </div>
+            </div>
+            <div class="card-body" style="display: flex; align-items: center; justify-content: center;">
+              <canvas id="chart-sources" style="max-width: 220px; max-height: 220px;"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Funnel Progression Details -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Pipeline Funnel Performance</h3>
+              <span class="card-subtitle">Detailed progression of logged applications to offers</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="chart-funnel" style="width: 100%; height: 220px;"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Page Logic Scripts -->
+  <script type="module" src="js/analytics.js"></script>
+</body>
+</html>
